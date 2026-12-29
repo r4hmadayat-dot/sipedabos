@@ -3464,6 +3464,7 @@ function LpjBkuView({
     alamat: ''
   });
   const [filterJenis, setFilterJenis] = useState('barang');
+  const [filterCetak, setFilterCetak] = useState('belum');
   const [tampilPegawai, setTampilPegawai] = useState(false);
   const [pegawaiBaru, setPegawaiBaru] = useState({
     nama: '',
@@ -4119,7 +4120,13 @@ function LpjBkuView({
       kop: kop
     }));
   }
-  const daftar = semuaSet.filter(s => filterJenis === 'semua' || s.jenis === filterJenis);
+  const sudahDicetak = s => {
+    const sv = data && data.sets[s.key];
+    return !!(sv && (sv.nomor_sp || sv.nomor_sppd && sv.nomor_sppd.length));
+  };
+  const perJenis = semuaSet.filter(s => filterJenis === 'semua' || s.jenis === filterJenis);
+  const jumlahSudah = perJenis.filter(sudahDicetak).length;
+  const daftar = perJenis.filter(s => filterCetak === 'sudah' === sudahDicetak(s));
   const r = hasil.ringkasan;
   const totalHarga = itemsForm.reduce((a, i) => a + i.jumlah, 0);
   return React.createElement("div", {
@@ -4210,6 +4217,7 @@ function LpjBkuView({
     onClick: () => {
       setModeGabung(!modeGabung);
       setPilihGabung([]);
+      if (!modeGabung) setFilterCetak('belum');
       if (!modeGabung && filterJenis !== 'barang') setFilterJenis('barang');
     },
     className: "px-4 py-2 rounded-xl text-[12px] font-semibold ".concat(modeGabung ? 'bg-amber-500 text-white' : 'bg-white border text-slate-600 hover:text-indigo-600')
@@ -4374,9 +4382,19 @@ function LpjBkuView({
       setPilihGabung([]);
     },
     className: "px-3 py-2 rounded-lg border bg-white text-[12px] font-semibold text-slate-600"
-  }, "Batal"))), daftar.length === 0 && React.createElement("div", {
+  }, "Batal"))), React.createElement("div", {
+    className: "flex border-b",
+    role: "tablist",
+    "aria-label": "Status cetak LPJ"
+  }, [['belum', 'Belum dicetak', perJenis.length - jumlahSudah], ['sudah', 'Sudah dicetak', jumlahSudah]].map(([k, label, n]) => React.createElement("button", {
+    key: k,
+    role: "tab",
+    "aria-selected": filterCetak === k,
+    onClick: () => setFilterCetak(k),
+    className: "flex-1 px-3 py-2.5 text-[12px] font-semibold border-b-2 -mb-px ".concat(filterCetak === k ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-indigo-600')
+  }, label, " (", n, ")"))), daftar.length === 0 && React.createElement("div", {
     className: "p-8 text-center text-[11px] text-slate-400"
-  }, (bkuData || []).length === 0 ? 'Belum ada data BKU. Import BKU dari Beranda, atau klik Buat LPJ dari RKAS.' : 'Tidak ada set untuk jenis ini.'), React.createElement("div", {
+  }, (bkuData || []).length === 0 ? 'Belum ada data BKU. Import BKU dari Beranda, atau klik Buat LPJ dari RKAS.' : filterCetak === 'sudah' ? 'Belum ada LPJ yang dicetak untuk jenis ini.' : perJenis.length ? 'Semua LPJ jenis ini sudah dicetak. Lihat tab Sudah dicetak.' : 'Tidak ada set untuk jenis ini.'), React.createElement("div", {
     className: "divide-y max-h-[70vh] overflow-y-auto"
   }, daftar.map(s => {
     const st = statusSet(s);
