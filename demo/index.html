@@ -4270,7 +4270,15 @@ function LpjBkuView({
     }, "Kembali")));
     const items = LPJ.lengkapiItems(set.items, sv.items, data.katalog, rkasKat);
     const vendor = data.vendor.find(v => v.id === sv.vendor_id) || {};
-    const jumlahHal = set.jenis === 'barang' ? '5 halaman: Faktur · Kwitansi · Surat Pesanan · BAST · BAP' : set.jenis === 'perjadin' ? "".concat(((sv.detail || {}).pelaksana || []).length * 2 + ((sv.items || []).some(it => !isTransport(it.uraian)) ? 1 : 0) + ((sv.items || []).some(it => isTransport(it.uraian)) ? 1 : 0), " halaman: SPPD per pelaksana").concat((sv.items || []).some(it => !isTransport(it.uraian)) ? ' · Rincian Biaya' : '').concat((sv.items || []).some(it => isTransport(it.uraian)) ? ' · Kwitansi Transport' : '') : '1 halaman: Daftar Penerima Honor';
+    const jumlahHal = set.jenis === 'barang' ? '5 halaman: Faktur · Kwitansi · Surat Pesanan · BAST · BAP' : set.jenis === 'perjadin' ? (() => {
+      const npel = ((sv.detail || {}).pelaksana || []).length || 1;
+      const hasRin = (sv.items || []).some(it => !isTransport(it.uraian));
+      const hasT = (sv.items || []).some(it => isTransport(it.uraian));
+      const pisahT = ((sv.detail || {}).transport_pisah || 'pisah') !== 'gabung';
+      const nT = hasT ? pisahT && npel > 1 ? npel : 1 : 0;
+      const n = npel * 2 + (hasRin ? npel : 0) + nT;
+      return "".concat(n, " halaman: SPPD per pelaksana").concat(hasRin ? npel > 1 ? ' · Rincian Biaya per pelaksana' : ' · Rincian Biaya' : '').concat(hasT ? nT > 1 ? ' · Kwitansi Transport per pelaksana' : ' · Kwitansi Transport' : '');
+    })() : '1 halaman: Daftar Penerima Honor';
     return React.createElement("div", {
       className: "max-w-4xl mx-auto pb-20 print:!pb-0"
     }, React.createElement("div", {
@@ -5298,7 +5306,8 @@ function EditorPerjadin({
     keterangan: awal.keterangan || '',
     transport_penerima: awal.transport_penerima || 'pelaksana',
     transport_nama: awal.transport_nama || '',
-    transport_alamat: awal.transport_alamat || ''
+    transport_alamat: awal.transport_alamat || '',
+    transport_pisah: awal.transport_pisah || 'pisah'
   });
   const [rows, setRows] = useState(() => gabungRincian(set, sv ? sv.items : null, data.nomorCfg, rkas));
   const rincian = LPJ.hitungRincian(rows);
@@ -5595,7 +5604,21 @@ function EditorPerjadin({
     className: "input-modern w-full",
     value: d.transport_alamat,
     onChange: e => ubah('transport_alamat', e.target.value)
-  })))), masalah.length > 0 && React.createElement("div", {
+  }))), (d.pelaksana || []).filter(Boolean).length > 1 && React.createElement("div", {
+    className: "space-y-1 pt-1 border-t"
+  }, React.createElement("div", {
+    className: "text-[11px] text-slate-500"
+  }, "Jika jadwal berangkat pelaksana berbeda, kwitansi transport dibuat sendiri-sendiri (biaya dibagi rata)."), React.createElement("div", {
+    className: "flex flex-col sm:flex-row gap-2"
+  }, [['pisah', 'Pisah per pelaksana'], ['gabung', 'Gabung satu dokumen']].map(([v, l]) => React.createElement("label", {
+    key: v,
+    className: "flex-1 flex items-center gap-2 border rounded-lg px-3 py-2 cursor-pointer text-[11px] ".concat((d.transport_pisah || 'pisah') === v ? 'border-indigo-500 bg-indigo-50 font-semibold text-indigo-700' : 'bg-white')
+  }, React.createElement("input", {
+    type: "radio",
+    name: "tpisah",
+    checked: (d.transport_pisah || 'pisah') === v,
+    onChange: () => ubah('transport_pisah', v)
+  }), l))))), masalah.length > 0 && React.createElement("div", {
     className: "bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-800"
   }, React.createElement("b", null, "Belum bisa dicetak:"), React.createElement("ul", {
     className: "list-disc ml-5 mt-1"
@@ -5863,6 +5886,91 @@ function LpjSppdSet({
   const rincianTransport = rincianSemua.filter(r => isTransport(r.uraian));
   const total = rincianRin.reduce((a, r) => a + r.jumlah, 0);
   const totalTransport = rincianTransport.reduce((a, r) => a + r.jumlah, 0);
+  const kwitansiTransportDoc = (items, amount, pp, key) => React.createElement("div", {
+    className: "lpj-page lpj-serif",
+    key: key
+  }, React.createElement(LpjKopLengkap, {
+    kop: kop
+  }), React.createElement("div", {
+    className: "text-center font-black text-[13pt] tracking-[0.4em] border-2 border-black py-1 my-4"
+  }, "KWITANSI TRANSPORT"), React.createElement("table", {
+    className: "mb-4 text-[11pt]"
+  }, React.createElement("tbody", null, React.createElement("tr", null, React.createElement("td", {
+    className: "w-44 align-top py-1"
+  }, "Sudah Terima Dari"), React.createElement("td", {
+    className: "w-3 align-top py-1"
+  }, ":"), React.createElement("td", {
+    className: "py-1"
+  }, "Bendahara BOS ", kop.sekolah || '')), React.createElement("tr", null, React.createElement("td", {
+    className: "align-top py-1"
+  }, "Uang Sejumlah"), React.createElement("td", {
+    className: "align-top py-1"
+  }, ":"), React.createElement("td", {
+    className: "py-1"
+  }, React.createElement("span", {
+    className: "border border-black px-3 py-0.5 font-bold italic inline-block"
+  }, "Rp ", LPJ.rupiah(amount)))), React.createElement("tr", null, React.createElement("td", {
+    className: "align-top py-1"
+  }, "Terbilang"), React.createElement("td", {
+    className: "align-top py-1"
+  }, ":"), React.createElement("td", {
+    className: "py-1 italic font-bold"
+  }, LPJ.terbilangRupiah(amount))), React.createElement("tr", null, React.createElement("td", {
+    className: "align-top py-1"
+  }, "Untuk Pembayaran"), React.createElement("td", {
+    className: "align-top py-1"
+  }, ":"), React.createElement("td", {
+    className: "py-1"
+  }, "Biaya transport perjalanan dinas", pp ? ' a.n. ' + pp.nama : '', d.tujuan ? ' ke ' + d.tujuan : '', d.maksud ? ' (' + d.maksud + ')' : '')))), React.createElement("table", {
+    className: "lpj-tabel w-full mb-4"
+  }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", {
+    className: "w-8"
+  }, "No"), React.createElement("th", null, "Uraian"), React.createElement("th", {
+    className: "w-28"
+  }, "Volume"), React.createElement("th", {
+    className: "w-28"
+  }, "Nominal"), React.createElement("th", {
+    className: "w-32"
+  }, "Jumlah"))), React.createElement("tbody", null, items.map((r, i) => React.createElement("tr", {
+    key: i
+  }, React.createElement("td", {
+    className: "text-center"
+  }, i + 1), React.createElement("td", null, r.nama), React.createElement("td", {
+    className: "text-center"
+  }, r.volume, " ", r.satuan), React.createElement("td", {
+    className: "text-right whitespace-nowrap"
+  }, "Rp ", LPJ.rupiah(r.harga)), React.createElement("td", {
+    className: "text-right whitespace-nowrap"
+  }, "Rp ", LPJ.rupiah(r.jumlah)))), React.createElement("tr", null, React.createElement("td", {
+    colSpan: "4",
+    className: "text-center font-bold"
+  }, "Total"), React.createElement("td", {
+    className: "text-right font-bold whitespace-nowrap"
+  }, "Rp ", LPJ.rupiah(amount))))), React.createElement("div", {
+    className: "text-right mb-1"
+  }, kop.lokasi_ttd, ", ", LPJ.tglPanjang(set.tanggal)), React.createElement("div", {
+    className: "flex justify-between items-end text-[10pt] mt-2"
+  }, React.createElement(TtdBlok, {
+    atas: ['Menyetujui', 'Kepala Sekolah'],
+    nama: kop.kepsek,
+    bawah: fmtNip(kop.nip_kepsek),
+    className: "w-1/3"
+  }), React.createElement(TtdBlok, {
+    atas: ['Lunas Dibayar', 'Bendahara'],
+    nama: kop.bendahara,
+    bawah: fmtNip(kop.nip_bendahara),
+    className: "w-1/3"
+  }), d.transport_penerima === 'penyedia' ? React.createElement(TtdBlok, {
+    atas: ['\u00a0', 'Yang Menerima'],
+    nama: d.transport_nama || '.............................',
+    bawah: d.transport_alamat || '\u00a0',
+    className: "w-1/3"
+  }) : React.createElement(TtdBlok, {
+    atas: ['\u00a0', 'Yang Menerima'],
+    nama: (pp || {}).nama,
+    bawah: fmtNip((pp || {}).nip),
+    className: "w-1/3"
+  })));
   const lama = LPJ.lamaHari(d.tgl_berangkat, d.tgl_kembali);
   const tahun = (LPJ.parseTanggal(d.tgl_berangkat) || new Date()).getFullYear();
   const kepalaSekolah = "Kepala ".concat(kop.sekolah || '');
@@ -5954,150 +6062,90 @@ function LpjSppdSet({
     className: "h-16"
   }), React.createElement("div", {
     className: "font-bold underline"
-  }, kop.kepsek), React.createElement("div", null, fmtNip(kop.nip_kepsek)))))), rincianRin.length > 0 && React.createElement("div", {
-    className: "lpj-page"
-  }, React.createElement("div", {
-    className: "text-center font-bold text-[12pt] mb-5"
-  }, "RINCIAN BIAYA PERJALANAN DINAS"), React.createElement("table", {
-    className: "mb-4"
-  }, React.createElement("tbody", null, React.createElement("tr", null, React.createElement("td", {
-    className: "w-36 align-top"
-  }, "Kegiatan"), React.createElement("td", {
-    className: "w-3 align-top"
-  }, ":"), React.createElement("td", null, d.maksud)), React.createElement("tr", null, React.createElement("td", null, "Tanggal Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, tglKegiatan)), React.createElement("tr", null, React.createElement("td", null, "Tempat Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, d.tempat_kegiatan || d.tujuan)))), React.createElement("table", {
-    className: "lpj-tabel w-full mb-2"
-  }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", {
-    className: "w-8"
-  }, "No"), React.createElement("th", null, "Uraian"), React.createElement("th", {
-    className: "w-24"
-  }, "Volume"), React.createElement("th", {
-    className: "w-28"
-  }, "Nominal"), React.createElement("th", {
-    className: "w-28"
-  }, "Jumlah Total"), React.createElement("th", {
-    className: "w-40"
-  }, "Keterangan"))), React.createElement("tbody", null, rincianRin.map((r, i) => React.createElement("tr", {
-    key: i
-  }, React.createElement("td", {
-    className: "text-center"
-  }, i + 1), React.createElement("td", null, r.nama), React.createElement("td", {
-    className: "text-center"
-  }, r.volume, " ", r.satuan), React.createElement("td", {
-    className: "text-right whitespace-nowrap"
-  }, "Rp ", LPJ.rupiah(r.harga)), React.createElement("td", {
-    className: "text-right whitespace-nowrap"
-  }, "Rp ", LPJ.rupiah(r.jumlah)), React.createElement("td", {
-    className: "text-[9pt]"
-  }, [Number(r.persen) !== 100 ? "".concat(r.persen, "% dari tarif penginapan") : '', r.keterangan].filter(Boolean).join('; ')))), React.createElement("tr", null, React.createElement("td", {
-    colSpan: "4",
-    className: "text-center font-bold"
-  }, "Total"), React.createElement("td", {
-    className: "text-right font-bold whitespace-nowrap"
-  }, "Rp ", LPJ.rupiah(total)), React.createElement("td", null)))), React.createElement("div", {
-    className: "italic mb-6"
-  }, "Terbilang : ", React.createElement("b", null, LPJ.terbilangRupiah(total))), React.createElement("div", {
-    className: "text-right mb-1"
-  }, kop.lokasi_ttd, ", ", LPJ.tglPanjang(set.tanggal)), React.createElement("div", {
-    className: "grid gap-y-6 ".concat(pelaksana.length > 1 ? 'grid-cols-3' : 'grid-cols-2')
-  }, pelaksana.map((p, i) => React.createElement(TtdBlok, {
-    key: i,
-    atas: [i === 0 ? 'Penerima/Pelaku Perjalanan Dinas' : ' '],
-    nama: p.nama,
-    bawah: fmtNip(p.nip)
-  })), React.createElement(TtdBlok, {
-    atas: ['Bendahara'],
-    nama: kop.bendahara,
-    bawah: fmtNip(kop.nip_bendahara)
-  })), React.createElement("div", {
-    className: "flex justify-center mt-6"
-  }, React.createElement(TtdBlok, {
-    atas: ['Mengetahui', kepalaSekolah],
-    nama: kop.kepsek,
-    bawah: fmtNip(kop.nip_kepsek)
-  }))), rincianTransport.length > 0 && React.createElement("div", {
-    className: "lpj-page lpj-serif"
-  }, React.createElement(LpjKopLengkap, {
-    kop: kop
-  }), React.createElement("div", {
-    className: "text-center font-black text-[13pt] tracking-[0.4em] border-2 border-black py-1 my-4"
-  }, "KWITANSI TRANSPORT"), React.createElement("table", {
-    className: "mb-4 text-[11pt]"
-  }, React.createElement("tbody", null, React.createElement("tr", null, React.createElement("td", {
-    className: "w-44 align-top py-1"
-  }, "Sudah Terima Dari"), React.createElement("td", {
-    className: "w-3 align-top py-1"
-  }, ":"), React.createElement("td", {
-    className: "py-1"
-  }, "Bendahara BOS ", kop.sekolah || '')), React.createElement("tr", null, React.createElement("td", {
-    className: "align-top py-1"
-  }, "Uang Sejumlah"), React.createElement("td", {
-    className: "align-top py-1"
-  }, ":"), React.createElement("td", {
-    className: "py-1"
-  }, React.createElement("span", {
-    className: "border border-black px-3 py-0.5 font-bold italic inline-block"
-  }, "Rp ", LPJ.rupiah(totalTransport)))), React.createElement("tr", null, React.createElement("td", {
-    className: "align-top py-1"
-  }, "Terbilang"), React.createElement("td", {
-    className: "align-top py-1"
-  }, ":"), React.createElement("td", {
-    className: "py-1 italic font-bold"
-  }, LPJ.terbilangRupiah(totalTransport))), React.createElement("tr", null, React.createElement("td", {
-    className: "align-top py-1"
-  }, "Untuk Pembayaran"), React.createElement("td", {
-    className: "align-top py-1"
-  }, ":"), React.createElement("td", {
-    className: "py-1"
-  }, "Biaya transport perjalanan dinas", d.tujuan ? ' ke ' + d.tujuan : '', d.maksud ? ' (' + d.maksud + ')' : '')))), React.createElement("table", {
-    className: "lpj-tabel w-full mb-4"
-  }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", {
-    className: "w-8"
-  }, "No"), React.createElement("th", null, "Uraian"), React.createElement("th", {
-    className: "w-28"
-  }, "Volume"), React.createElement("th", {
-    className: "w-28"
-  }, "Nominal"), React.createElement("th", {
-    className: "w-32"
-  }, "Jumlah"))), React.createElement("tbody", null, rincianTransport.map((r, i) => React.createElement("tr", {
-    key: i
-  }, React.createElement("td", {
-    className: "text-center"
-  }, i + 1), React.createElement("td", null, r.nama), React.createElement("td", {
-    className: "text-center"
-  }, r.volume, " ", r.satuan), React.createElement("td", {
-    className: "text-right whitespace-nowrap"
-  }, "Rp ", LPJ.rupiah(r.harga)), React.createElement("td", {
-    className: "text-right whitespace-nowrap"
-  }, "Rp ", LPJ.rupiah(r.jumlah)))), React.createElement("tr", null, React.createElement("td", {
-    colSpan: "4",
-    className: "text-center font-bold"
-  }, "Total"), React.createElement("td", {
-    className: "text-right font-bold whitespace-nowrap"
-  }, "Rp ", LPJ.rupiah(totalTransport))))), React.createElement("div", {
-    className: "text-right mb-1"
-  }, kop.lokasi_ttd, ", ", LPJ.tglPanjang(set.tanggal)), React.createElement("div", {
-    className: "flex justify-between items-end text-[10pt] mt-2"
-  }, React.createElement(TtdBlok, {
-    atas: ['Menyetujui', 'Kepala Sekolah'],
-    nama: kop.kepsek,
-    bawah: fmtNip(kop.nip_kepsek),
-    className: "w-1/3"
-  }), React.createElement(TtdBlok, {
-    atas: ['Lunas Dibayar', 'Bendahara'],
-    nama: kop.bendahara,
-    bawah: fmtNip(kop.nip_bendahara),
-    className: "w-1/3"
-  }), d.transport_penerima === 'penyedia' ? React.createElement(TtdBlok, {
-    atas: ['\u00a0', 'Yang Menerima'],
-    nama: d.transport_nama || '.............................',
-    bawah: d.transport_alamat || '\u00a0',
-    className: "w-1/3"
-  }) : React.createElement(TtdBlok, {
-    atas: ['\u00a0', 'Yang Menerima'],
-    nama: (pelaksana[0] || {}).nama,
-    bawah: fmtNip((pelaksana[0] || {}).nip),
-    className: "w-1/3"
-  }))));
+  }, kop.kepsek), React.createElement("div", null, fmtNip(kop.nip_kepsek)))))), rincianRin.length > 0 && pelaksana.map((pp, pi) => {
+    const bagi = pelaksana.length || 1;
+    const rinOrang = rincianRin.map(r => ({
+      ...r,
+      volume: r.volume === '' || r.volume == null ? r.volume : Math.round(Number(r.volume) / bagi * 100) / 100,
+      jumlah: Math.round(Number(r.jumlah) / bagi)
+    }));
+    const totalOrang = rinOrang.reduce((a, r) => a + r.jumlah, 0);
+    return React.createElement("div", {
+      className: "lpj-page",
+      key: 'rin' + pi
+    }, React.createElement("div", {
+      className: "text-center font-bold text-[12pt] mb-1"
+    }, "RINCIAN BIAYA PERJALANAN DINAS"), pelaksana.length > 1 && React.createElement("div", {
+      className: "text-center text-[9pt] mb-4"
+    }, "(Rincian per orang, dibagi rata dari ", pelaksana.length, " pelaksana)"), React.createElement("table", {
+      className: "mb-4"
+    }, React.createElement("tbody", null, React.createElement("tr", null, React.createElement("td", {
+      className: "w-36 align-top"
+    }, "Nama"), React.createElement("td", {
+      className: "w-3 align-top"
+    }, ":"), React.createElement("td", {
+      className: "font-bold"
+    }, pp.nama)), React.createElement("tr", null, React.createElement("td", {
+      className: "align-top"
+    }, "Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, d.maksud)), React.createElement("tr", null, React.createElement("td", null, "Tanggal Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, tglKegiatan)), React.createElement("tr", null, React.createElement("td", null, "Tempat Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, d.tempat_kegiatan || d.tujuan)))), React.createElement("table", {
+      className: "lpj-tabel w-full mb-2"
+    }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", {
+      className: "w-8"
+    }, "No"), React.createElement("th", null, "Uraian"), React.createElement("th", {
+      className: "w-24"
+    }, "Volume"), React.createElement("th", {
+      className: "w-28"
+    }, "Nominal"), React.createElement("th", {
+      className: "w-28"
+    }, "Jumlah"), React.createElement("th", {
+      className: "w-40"
+    }, "Keterangan"))), React.createElement("tbody", null, rinOrang.map((r, i) => React.createElement("tr", {
+      key: i
+    }, React.createElement("td", {
+      className: "text-center"
+    }, i + 1), React.createElement("td", null, r.nama), React.createElement("td", {
+      className: "text-center"
+    }, r.volume, " ", r.satuan), React.createElement("td", {
+      className: "text-right whitespace-nowrap"
+    }, "Rp ", LPJ.rupiah(r.harga)), React.createElement("td", {
+      className: "text-right whitespace-nowrap"
+    }, "Rp ", LPJ.rupiah(r.jumlah)), React.createElement("td", {
+      className: "text-[9pt]"
+    }, [Number(r.persen) !== 100 ? "".concat(r.persen, "% dari tarif penginapan") : '', r.keterangan].filter(Boolean).join('; ')))), React.createElement("tr", null, React.createElement("td", {
+      colSpan: "4",
+      className: "text-center font-bold"
+    }, "Total"), React.createElement("td", {
+      className: "text-right font-bold whitespace-nowrap"
+    }, "Rp ", LPJ.rupiah(totalOrang)), React.createElement("td", null)))), React.createElement("div", {
+      className: "italic mb-6"
+    }, "Terbilang : ", React.createElement("b", null, LPJ.terbilangRupiah(totalOrang))), React.createElement("div", {
+      className: "text-right mb-1"
+    }, kop.lokasi_ttd, ", ", LPJ.tglPanjang(set.tanggal)), React.createElement("div", {
+      className: "grid grid-cols-2 gap-y-6"
+    }, React.createElement(TtdBlok, {
+      atas: ['Penerima/Pelaku Perjalanan Dinas'],
+      nama: pp.nama,
+      bawah: fmtNip(pp.nip)
+    }), React.createElement(TtdBlok, {
+      atas: ['Bendahara'],
+      nama: kop.bendahara,
+      bawah: fmtNip(kop.nip_bendahara)
+    })), React.createElement("div", {
+      className: "flex justify-center mt-6"
+    }, React.createElement(TtdBlok, {
+      atas: ['Mengetahui', kepalaSekolah],
+      nama: kop.kepsek,
+      bawah: fmtNip(kop.nip_kepsek)
+    })));
+  }), rincianTransport.length > 0 && (d.transport_pisah !== 'gabung' && pelaksana.length > 1 ? pelaksana.map((pp, pi) => {
+    const bagi = pelaksana.length;
+    const io = rincianTransport.map(r => ({
+      ...r,
+      volume: r.volume === '' || r.volume == null ? r.volume : Math.round(Number(r.volume) / bagi * 100) / 100,
+      jumlah: Math.round(Number(r.jumlah) / bagi)
+    }));
+    return kwitansiTransportDoc(io, io.reduce((a, r) => a + r.jumlah, 0), pp, 'kw' + pi);
+  }) : kwitansiTransportDoc(rincianTransport, totalTransport, pelaksana[0], 'kw0')));
 }
 function LpjHonorDoc({
   set,
