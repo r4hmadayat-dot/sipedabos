@@ -5311,6 +5311,8 @@ function EditorPerjadin({
     tgl_b: awal.tgl_b || [],
     tgl_k: awal.tgl_k || [],
     tgl_d: awal.tgl_d || [],
+    maksud_p: awal.maksud_p || [],
+    tujuan_p: awal.tujuan_p || [],
     keterangan: awal.keterangan || '',
     transport_penerima: awal.transport_penerima || 'pelaksana',
     transport_nama: awal.transport_nama || '',
@@ -5360,7 +5362,9 @@ function EditorPerjadin({
     nomor_manual: x.nomor_manual.filter((_, j) => j !== i),
     tgl_b: (x.tgl_b || []).filter((_, j) => j !== i),
     tgl_k: (x.tgl_k || []).filter((_, j) => j !== i),
-    tgl_d: (x.tgl_d || []).filter((_, j) => j !== i)
+    tgl_d: (x.tgl_d || []).filter((_, j) => j !== i),
+    maksud_p: (x.maksud_p || []).filter((_, j) => j !== i),
+    tujuan_p: (x.tujuan_p || []).filter((_, j) => j !== i)
   }));
   const simpan = async diam => {
     tunggu('Menyimpan...');
@@ -5469,6 +5473,22 @@ function EditorPerjadin({
     className: "input-modern w-full",
     value: d.tgl_d[i] || d.tgl_dikeluarkan,
     onChange: e => ubahTglP('tgl_d', i, e.target.value)
+  }))), d.pelaksana.length > 1 && React.createElement("div", {
+    className: "grid grid-cols-1 md:grid-cols-2 gap-2"
+  }, React.createElement("div", {
+    className: "space-y-1"
+  }, labelInput('Maksud khusus (kosong = umum)'), React.createElement("input", {
+    className: "input-modern w-full",
+    placeholder: d.maksud || 'ikut maksud umum',
+    value: d.maksud_p[i] || '',
+    onChange: e => ubahTglP('maksud_p', i, e.target.value)
+  })), React.createElement("div", {
+    className: "space-y-1"
+  }, labelInput('Tujuan khusus (kosong = umum)'), React.createElement("input", {
+    className: "input-modern w-full",
+    placeholder: d.tujuan || 'ikut tujuan umum',
+    value: d.tujuan_p[i] || '',
+    onChange: e => ubahTglP('tujuan_p', i, e.target.value)
   }))))), React.createElement("button", {
     onClick: () => setD(x => ({
       ...x,
@@ -5930,7 +5950,7 @@ function LpjSppdSet({
   const rincianTransport = rincianSemua.filter(r => isTransport(r.uraian));
   const total = rincianRin.reduce((a, r) => a + r.jumlah, 0);
   const totalTransport = rincianTransport.reduce((a, r) => a + r.jumlah, 0);
-  const kwitansiTransportDoc = (items, amount, pp, key) => React.createElement("div", {
+  const kwitansiTransportDoc = (items, amount, pp, key, idx) => React.createElement("div", {
     className: "lpj-page lpj-serif",
     key: key
   }, React.createElement(LpjKopLengkap, {
@@ -5965,7 +5985,7 @@ function LpjSppdSet({
     className: "align-top py-1"
   }, ":"), React.createElement("td", {
     className: "py-1"
-  }, "Biaya transport perjalanan dinas", pp ? ' a.n. ' + pp.nama : '', d.tujuan ? ' ke ' + d.tujuan : '', d.maksud ? ' (' + d.maksud + ')' : '')))), React.createElement("table", {
+  }, "Biaya transport perjalanan dinas", pp ? ' a.n. ' + pp.nama : '', tujuanP(idx) ? ' ke ' + tujuanP(idx) : '', maksudP(idx) ? ' (' + maksudP(idx) + ')' : '')))), React.createElement("table", {
     className: "lpj-tabel w-full mb-4"
   }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", {
     className: "w-8"
@@ -6024,6 +6044,8 @@ function LpjSppdSet({
   const tglB = i => d.tgl_b && d.tgl_b[i] || d.tgl_berangkat;
   const tglK = i => d.tgl_k && d.tgl_k[i] || d.tgl_kembali;
   const tglD = i => d.tgl_d && d.tgl_d[i] || d.tgl_dikeluarkan;
+  const maksudP = i => d.maksud_p && d.maksud_p[i] || d.maksud;
+  const tujuanP = i => d.tujuan_p && d.tujuan_p[i] || d.tujuan;
   const tglKegiatan = d.tgl_berangkat === d.tgl_kembali ? LPJ.tglPanjang(d.tgl_berangkat) : "".concat(LPJ.tglPanjang(d.tgl_berangkat), " s/d ").concat(LPJ.tglPanjang(d.tgl_kembali));
   const blokKembali = rom => React.createElement("tr", {
     key: rom
@@ -6071,11 +6093,11 @@ function LpjSppdSet({
     className: "text-center align-top"
   }, "4."), React.createElement("td", {
     className: "align-top"
-  }, "Maksud mengadakan perjalanan"), React.createElement("td", null, d.maksud)), React.createElement("tr", null, React.createElement("td", {
+  }, "Maksud mengadakan perjalanan"), React.createElement("td", null, maksudP(i))), React.createElement("tr", null, React.createElement("td", {
     className: "text-center"
   }, "5."), React.createElement("td", null, "Kendaraan yang digunakan"), React.createElement("td", null, d.kendaraan)), React.createElement("tr", null, React.createElement("td", {
     className: "text-center align-top"
-  }, "6."), React.createElement("td", null, React.createElement("div", null, "a. Tempat berangkat"), React.createElement("div", null, "b. Tempat tujuan")), React.createElement("td", null, React.createElement("div", null, d.berangkat), React.createElement("div", null, d.tujuan))), React.createElement("tr", null, React.createElement("td", {
+  }, "6."), React.createElement("td", null, React.createElement("div", null, "a. Tempat berangkat"), React.createElement("div", null, "b. Tempat tujuan")), React.createElement("td", null, React.createElement("div", null, d.berangkat), React.createElement("div", null, tujuanP(i)))), React.createElement("tr", null, React.createElement("td", {
     className: "text-center align-top"
   }, "7."), React.createElement("td", null, React.createElement("div", null, "a. Lamanya Perjalanan Dinas"), React.createElement("div", null, "b. Tanggal berangkat"), React.createElement("div", null, "c. Tanggal kembali")), React.createElement("td", null, React.createElement("div", null, LPJ.lamaHari(tglB(i), tglK(i)), " Hari kerja"), React.createElement("div", null, LPJ.tglPanjang(tglB(i))), React.createElement("div", null, LPJ.tglPanjang(tglK(i))))), React.createElement("tr", null, React.createElement("td", {
     className: "text-center align-top"
@@ -6135,7 +6157,7 @@ function LpjSppdSet({
       className: "font-bold"
     }, pp.nama)), React.createElement("tr", null, React.createElement("td", {
       className: "align-top"
-    }, "Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, d.maksud)), React.createElement("tr", null, React.createElement("td", null, "Tanggal Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, tglKeg)), React.createElement("tr", null, React.createElement("td", null, "Tempat Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, d.tempat_kegiatan || d.tujuan)))), React.createElement("table", {
+    }, "Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, maksudP(pi))), React.createElement("tr", null, React.createElement("td", null, "Tanggal Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, tglKeg)), React.createElement("tr", null, React.createElement("td", null, "Tempat Kegiatan"), React.createElement("td", null, ":"), React.createElement("td", null, d.tempat_kegiatan || tujuanP(pi))))), React.createElement("table", {
       className: "lpj-tabel w-full mb-2"
     }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", {
       className: "w-8"
@@ -6192,8 +6214,8 @@ function LpjSppdSet({
       volume: r.volume === '' || r.volume == null ? r.volume : Math.round(Number(r.volume) / bagi * 100) / 100,
       jumlah: Math.round(Number(r.jumlah) / bagi)
     }));
-    return kwitansiTransportDoc(io, io.reduce((a, r) => a + r.jumlah, 0), pp, 'kw' + pi);
-  }) : kwitansiTransportDoc(rincianTransport, totalTransport, pelaksana[0], 'kw0')));
+    return kwitansiTransportDoc(io, io.reduce((a, r) => a + r.jumlah, 0), pp, 'kw' + pi, pi);
+  }) : kwitansiTransportDoc(rincianTransport, totalTransport, pelaksana[0], 'kw0', null)));
 }
 function LpjHonorDoc({
   set,
